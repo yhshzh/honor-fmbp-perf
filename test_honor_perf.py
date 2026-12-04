@@ -303,13 +303,16 @@ class ErrorLogTests(unittest.TestCase):
     def test_serve_client_survives_unexpected_error(self):
         listener, client = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         controller = Mock()
+        controller.last_state = None
         controller.update.side_effect = KeyError('uid 1234')
         fake_listener = Mock()
         fake_listener.accept.return_value = (listener, None)
         client.sendall(b'status')
-        with self.assertLogs(level='ERROR'):
+        with self.assertLogs(level='ERROR') as logs:
             daemon.serve_client(fake_listener, controller)
+        controller.update.assert_called_once_with('status')
         self.assertTrue(client.recv(4096).startswith(b'ERR internal error'))
+        self.assertIn('KeyError', logs.output[0])
         client.close()
 
 
@@ -415,6 +418,16 @@ class ControllerTests(unittest.TestCase):
         self.mode = 1
         ctrl.update(event=1)
         self.epp.assert_called_once_with(1, 1, '64')
+
+    def test_boot_unconfirmed_odvp_keeps_saved_profile_epp(self):
+        self.oem[4] = 1  # EC in Smart Mode (0), ODVP not yet confirmed
+        ctrl = daemon.Controller(daemon.FALLBACK)
+        ctrl.update()
+        self.epp.assert_not_called()
+        self.oem[4] = 0  # confirmed on next poll
+        ctrl.update()
+        self.epp.assert_not_called()
+        self.profile.assert_not_called()
 
     def test_power_supply_change_keeps_profile_epp(self):
         self.current_profile.return_value = 'balanced'

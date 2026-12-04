@@ -39,7 +39,8 @@ if systemctl list-unit-files thermald.service >/dev/null 2>&1; then
 else
     echo "Warning: thermald.service not found. Install and enable thermald (--adaptive) for full PL1/TCC/IMOK support." >&2
 fi
-systemctl enable --now honor-perf.service
+systemctl enable honor-perf.service
+systemctl restart honor-perf.service
 
 echo "Installed and started honor-perf.service."
 echo "Edit /etc/default/honor-perf to customize options (e.g. auto-high threshold), then run:"

@@ -451,7 +451,9 @@ class Controller:
             else:
                 # The kept profile set its own EPP; don't overwrite it.
                 keep_epp = profile not in (None, 'balanced')
-        if changed or self.last_epp_key != (mode, ac):
+        if first and not changed:
+            pass
+        elif changed or self.last_epp_key != (mode, ac):
             epp = self.config['ac_balanced_epp']
             if keep_epp:
                 pass
