@@ -216,6 +216,20 @@ class InterfaceTests(unittest.TestCase):
             self.assertEqual(after, {'policy0': '64', 'policy1': '64',
                                      'policy2': 'power', 'policy3': 'performance'})
 
+    def test_set_epp_only_replaces_listed_values(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            values = {'policy0': '64', 'policy1': 'power'}
+            for policy, value in values.items():
+                (root / policy).mkdir()
+                (root / policy / 'energy_performance_preference').write_text(value + '\n')
+            with patch.object(daemon, 'CPUFREQ', root):
+                daemon.set_epp(0, 0, '64', only=daemon.SMART_BALANCED_EPP + ('64',))
+            after = {p: (root / p / 'energy_performance_preference').read_text().strip()
+                     for p in values}
+            self.assertEqual(after, {'policy0': 'balance_performance', 'policy1': 'power'})
+
     def test_imok_only_writes_when_thermald_active(self):
         fake_imok = Mock()
         fake_imok.exists.return_value = True
@@ -401,6 +415,23 @@ class ControllerTests(unittest.TestCase):
         self.mode = 1
         ctrl.update(event=1)
         self.epp.assert_called_once_with(1, 1, '64')
+
+    def test_power_supply_change_keeps_profile_epp(self):
+        self.current_profile.return_value = 'balanced'
+        ctrl = daemon.Controller(daemon.FALLBACK)
+        ctrl.update()
+        self.epp.assert_called_once_with(0, 1, '64')
+        self.ac = 0
+        ctrl.update()  # unplugged in Smart Mode: only replace balanced values
+        only = self.epp.call_args.kwargs['only']
+        self.assertEqual(self.epp.call_args.args, (0, 0, '64'))
+        self.assertIn('balance_performance', only)
+        self.assertIn('64', only)
+        self.assertNotIn('power', only)
+        self.assertNotIn('performance', only)
+        self.ac, self.mode = 1, 1
+        ctrl.update(event=1)  # a mode change still writes unconditionally
+        self.assertEqual(self.epp.call_args, ((1, 1, '64'),))
 
     def test_boot_balanced_profile_gets_ac_epp(self):
         self.current_profile.return_value = 'balanced'
