@@ -194,10 +194,18 @@ def number(path):
 def wmi(arg):
     (WMI / 'arg').write_text(f'{arg:#x}\n')
     groups = re.findall(r'\{([^{}]*)\}', (WMI / 'call').read_text())
-    if len(groups) != 2:
+    # HWMI returns 4 reserved bytes, then status and data. huawei-wmi prints a package
+    # reply as [{4 bytes},{status,data...}], a single buffer (0x104-byte replies, and every
+    # reply of the driver with the platform_profile series) as {4 bytes,status,data...}.
+    if len(groups) == 2:
+        reply = [int(b, 16) for b in groups[1].split(',') if b.strip()]
+    elif len(groups) == 1:
+        reply = [int(b, 16) for b in groups[0].split(',') if b.strip()][4:]
+    else:
+        reply = []
+    if not reply:
         raise ValueError('unexpected huawei-wmi reply')
-    reply = [int(b.strip(), 16) for b in groups[1].split(',') if b.strip()]
-    if not reply or reply[0] != 0:
+    if reply[0] != 0:
         raise ValueError(f'huawei-wmi rejected {arg:#x}')
     return reply
 
