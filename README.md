@@ -95,6 +95,7 @@ honor-perf auto      # clear manual override and re-evaluate auto-high policy
 
 - **Patched `huawei-wmi` keymap (`fixes/huawei-wmi-dkms`):** If `0x02a0`/`0x02a1`/`0x02a6` are already mapped in your kernel module, the kernel stops logging `Unknown key pressed` to `/dev/kmsg`. Mode changes, PL2/EPP sync, and mode-change notifications still work via the 2-second `GTUB`/`ODVP` poll, but instant `0x02a6` rejection notices (e.g. pressing `Fn+P` on battery) rely on unmapped kmsg events.
 - **`IMOK` polling vs uevent:** Currently uses simple 4-second polling gated on `thermald.service` rather than listening for `thermal` subsystem `EVENT=8` (`THERMAL_EVENT_KEEP_ALIVE`) uevents. Upstream `thermald` should handle `EVENT=8` directly.
+- **`huawei-wmi` with the `platform_profile` series:** Fuwei Xie's series (under review) prints debugfs `call` replies as one flat `{...}` buffer instead of `[{...},{...}]`; both formats are parsed.
 - **Scope:** Designed as a clean interim workaround until `platform_profile` lands in `huawei-wmi` and `imok` + PL2 AP Policy land in `thermald`.
 
 ## Tests

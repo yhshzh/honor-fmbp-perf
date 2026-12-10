@@ -125,6 +125,20 @@ class InterfaceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'rejected'):
                 daemon.wmi(0x0e04)
 
+    def test_wmi_flat_buffer(self):
+        arg, call = Mock(), Mock()
+        with patch.object(daemon, 'WMI') as root:
+            root.__truediv__.side_effect = {'arg': arg, 'call': call}.__getitem__
+            call.read_text.return_value = '{0x00,0x00,0x00,0x00,0x00,0x01,0xff}'
+            self.assertEqual(daemon.wmi(0x0e04), [0, 1, 255])
+            call.read_text.return_value = '{0x00,0x00,0x00,0x00,0x01,0x00}'
+            with self.assertRaisesRegex(ValueError, 'rejected'):
+                daemon.wmi(0x0e04)
+            for bad in ('{0x00,0x00,0x00,0x00}', '', '[{0x00},{0x00},{0x00}]'):
+                call.read_text.return_value = bad
+                with self.assertRaisesRegex(ValueError, 'unexpected'):
+                    daemon.wmi(0x0e04)
+
     def test_kmsg_codes_and_overrun(self):
         records = [OSError(errno.EPIPE, 'overrun'), b'unrelated kernel record']
         for code in (0, 1, 5, 6, 7):
